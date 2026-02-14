@@ -50,7 +50,7 @@ def main():
 
     # print("System Message", chat.choices[0].message.system)
     # TODO: Uncomment the following line to pass the first stage
-    print(chat.choices[0].message.content)
+    print(chat.choices[0].message.content, file=sys.stderr)
 
     if "tool_calls" in chat.choices[0].message:
         # tool call was requested by the LLM
@@ -60,7 +60,7 @@ def main():
             import json
             json_args = json.loads(args)
             file_path = json_args["file_path"]
-            print("File path found", file_path)
+            print("File path found", file_path, file=sys.stderr)
             with open(file_path, "r") as file:
                 print(file.read())
 
