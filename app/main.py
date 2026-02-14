@@ -10,7 +10,53 @@ API_KEY = os.getenv("OPENROUTER_API_KEY")
 BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v1")
 
 
-def main():
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "Read",
+            "description": "Read and return the contents of a file",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path to the file to read",
+                    }
+                },
+                "required": ["file_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "Write",
+            "description": "Write content to a file",
+            "parameters": {
+                "type": "object",
+                "required": ["file_path", "content"],
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path of the file to write to",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The content to write to the file",
+                    },
+                },
+            },
+        },
+    },
+]
+LLM_MODEL = "anthropic/claude-haiku-4.5"
+
+
+def main() -> None:
+    """
+    Sample main method
+    """
     p = argparse.ArgumentParser()
     p.add_argument("-p", required=True)
     args = p.parse_args()
@@ -23,27 +69,7 @@ def main():
 
     while True:
         reply: ChatCompletion = client.chat.completions.create(
-            model="anthropic/claude-haiku-4.5",
-            messages=messages,
-            tools=[
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "Read",
-                        "description": "Read and return the contents of a file",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "file_path": {
-                                    "type": "string",
-                                    "description": "The path to the file to read",
-                                }
-                            },
-                            "required": ["file_path"],
-                        },
-                    },
-                }
-            ],
+            model=LLM_MODEL, messages=messages, tools=TOOLS
         )
 
         if not reply.choices or len(reply.choices) == 0:
@@ -53,15 +79,29 @@ def main():
         messages.append(reply_message)
         if not reply_message.tool_calls:
             print(reply_message.content)
-            exit(0)
+            sys.exit(0)
         for tool in reply_message.tool_calls:
             function = tool.function
             if function.name.lower() == "read":
                 args = json.loads(function.arguments)
-                with open(args["file_path"], encoding="utf-8") as file:
+                file_path = args["file_path"]
+                with open(file_path, encoding="utf-8") as file:
                     result = file.read()
                 messages.append(
                     {"role": "tool", "tool_call_id": tool.id, "content": result}
+                )
+            elif function.name.lower() == "write":
+                args = json.loads(function.arguments)
+                file_path = args["file_path"]
+                content = args["content"]
+                with open(file_path, "w+", encoding="utf-8") as file:
+                    file.write(content)
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tool.id,
+                        "content": "File updated successfully with new content.",
+                    }
                 )
 
 
