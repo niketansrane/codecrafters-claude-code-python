@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+import json
 
 from openai import OpenAI
 from openai.types.chat import ChatCompletion
@@ -19,7 +20,7 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
-    reply : ChatCompletion = client.chat.completions.create(
+    reply: ChatCompletion = client.chat.completions.create(
         model="anthropic/claude-haiku-4.5",
         messages=[{"role": "user", "content": args.p}],
         tools=[
@@ -53,15 +54,12 @@ def main():
     if reply_message.tool_calls:
         first_tool_call = reply_message.tool_calls[0]
         function = first_tool_call.function
-        if function.name == "Read":
-            import json
+        if function.name.lower() == "read":
             args = json.loads(function.arguments)
-            with open(args['file_path']) as file:
+            with open(args["file_path"], encoding="utf-8") as file:
                 print(file.read())
     else:
         print(reply_message.content)
-
-
 
 
 if __name__ == "__main__":
