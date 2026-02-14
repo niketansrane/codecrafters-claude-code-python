@@ -51,7 +51,7 @@ def main():
     # print("System Message", chat.choices[0].message.system)
     # TODO: Uncomment the following line to pass the first stage
     print(chat.choices[0].message.content, file=sys.stderr)
-    print("Got response from the client!", file=sys.stderr)
+    print(f"Got response from the client! {chat.choices[0].message.content}", file=sys.stderr)
 
     if "tool_calls" in chat.choices[0].message:
         # tool call was requested by the LLM
