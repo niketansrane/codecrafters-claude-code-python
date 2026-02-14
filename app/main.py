@@ -52,6 +52,19 @@ def main():
     # TODO: Uncomment the following line to pass the first stage
     print(chat.choices[0].message.content)
 
+    if "tool_calls" in chat.choices[0].message:
+        # tool call was requested by the LLM
+        first_tool_call = chat.choices[0].message["tool_calls"][0]
+        if first_tool_call["function"]["name"] == "Read":
+            args = first_tool_call["function"]["arguments"]
+            import json
+            json_args = json.loads(args)
+            file_path = json_args["file_path"]
+            with open(file_path, "r") as file:
+                print(file.read())
+
+
+
 
 if __name__ == "__main__":
     main()
