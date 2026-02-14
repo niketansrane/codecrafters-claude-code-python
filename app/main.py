@@ -3,6 +3,7 @@ import os
 import sys
 
 from openai import OpenAI
+from openai.types.chat import ChatCompletion
 
 API_KEY = os.getenv("OPENROUTER_API_KEY")
 BASE_URL = os.getenv("OPENROUTER_BASE_URL", default="https://openrouter.ai/api/v1")
@@ -18,7 +19,7 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
-    chat = client.chat.completions.create(
+    reply : ChatCompletion = client.chat.completions.create(
         model="anthropic/claude-haiku-4.5",
         messages=[{"role": "user", "content": args.p}],
         tools=[
@@ -42,28 +43,23 @@ def main():
         ],
     )
 
-    if not chat.choices or len(chat.choices) == 0:
+    if not reply.choices or len(reply.choices) == 0:
         raise RuntimeError("no choices in response")
 
     # You can use print statements as follows for debugging, they'll be visible when running tests.
     print("Logs from your program will appear here!", file=sys.stderr)
 
-    # print("System Message", chat.choices[0].message.system)
-    # TODO: Uncomment the following line to pass the first stage
-    print(chat.choices[0].message.content, file=sys.stderr)
-    print(f"Got response from the client! {chat.choices[0].message.content}", file=sys.stderr)
-
-    if "tool_calls" in chat.choices[0].message:
-        # tool call was requested by the LLM
-        first_tool_call = chat.choices[0].message["tool_calls"][0]
-        if first_tool_call["function"]["name"] == "Read":
-            args = first_tool_call["function"]["arguments"]
+    reply_message = reply.choices[0].message
+    if reply_message.tool_calls:
+        first_tool_call = reply_message.tool_calls[0]
+        function = first_tool_call.function
+        if function.name == "Read":
             import json
-            json_args = json.loads(args)
-            file_path = json_args["file_path"]
-            print("File path found", file_path, file=sys.stderr)
-            with open(file_path, "r") as file:
+            args = json.loads(function.arguments)
+            with open(args['file_path']) as file:
                 print(file.read())
+    else:
+        print(reply_message.content)
 
 
 
