@@ -2,6 +2,7 @@ import argparse
 import os
 import sys
 import json
+import subprocess
 
 from openai import OpenAI
 from openai.types.chat import ChatCompletion
@@ -45,6 +46,23 @@ TOOLS = [
                         "type": "string",
                         "description": "The content to write to the file",
                     },
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "Bash",
+            "description": "Execute a shell command",
+            "parameters": {
+                "type": "object",
+                "required": ["command"],
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "The command to execute",
+                    }
                 },
             },
         },
@@ -101,6 +119,19 @@ def main() -> None:
                         "role": "tool",
                         "tool_call_id": tool.id,
                         "content": "File updated successfully with new content.",
+                    }
+                )
+            elif function.name.lower() == "bash":
+                args = json.loads(function.arguments)
+                command: str = args["command"]
+                print(f"Found command from LLM: {command}")
+                command_list = command.strip().split(" ")
+                result = subprocess.run(command_list, capture_output=True, text=True)
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tool.id,
+                        "content": f"Command returned following output: Output: {result.stdout}, error: {result.stderr}, Return code: (if any): {result.returncode}",
                     }
                 )
 
