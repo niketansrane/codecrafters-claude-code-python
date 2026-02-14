@@ -21,46 +21,7 @@ def main():
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
     messages = [{"role": "user", "content": args.p}]
 
-    reply: ChatCompletion = client.chat.completions.create(
-        model="anthropic/claude-haiku-4.5",
-        messages=messages,
-        tools=[
-            {
-                "type": "function",
-                "function": {
-                    "name": "Read",
-                    "description": "Read and return the contents of a file",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "file_path": {
-                                "type": "string",
-                                "description": "The path to the file to read",
-                            }
-                        },
-                        "required": ["file_path"],
-                    },
-                },
-            }
-        ],
-    )
-
-    if not reply.choices or len(reply.choices) == 0:
-        raise RuntimeError("no choices in response")
-
-    reply_message = reply.choices[0].message
-    # print(reply_message)
-    while reply_message.tool_calls:
-        messages.append(reply_message)
-        for tool in reply_message.tool_calls:
-            function = tool.function
-            if function.name.lower() == "read":
-                args = json.loads(function.arguments)
-                with open(args["file_path"], encoding="utf-8") as file:
-                    result = file.read()
-                messages.append(
-                    {"role": "tool", "tool_call_id": tool.id, "content": result}
-                )
+    while True:
         reply: ChatCompletion = client.chat.completions.create(
             model="anthropic/claude-haiku-4.5",
             messages=messages,
@@ -85,18 +46,23 @@ def main():
             ],
         )
 
-        reply_message = reply.choices[0].message
-    print(reply_message.content)
+        if not reply.choices or len(reply.choices) == 0:
+            raise RuntimeError("no choices in response")
 
-    # if reply_message.tool_calls:
-    #     first_tool_call = reply_message.tool_calls[0]
-    #     function = first_tool_call.function
-    #     if function.name.lower() == "read":
-    #         args = json.loads(function.arguments)
-    #         with open(args["file_path"], encoding="utf-8") as file:
-    #             print(file.read())
-    # else:
-    #     print(reply_message.content)
+        reply_message = reply.choices[0].message
+        messages.append(reply_message)
+        if not reply_message.tool_calls:
+            print(reply_message.content)
+            exit(0)
+        for tool in reply_message.tool_calls:
+            function = tool.function
+            if function.name.lower() == "read":
+                args = json.loads(function.arguments)
+                with open(args["file_path"], encoding="utf-8") as file:
+                    result = file.read()
+                messages.append(
+                    {"role": "tool", "tool_call_id": tool.id, "content": result}
+                )
 
 
 if __name__ == "__main__":
